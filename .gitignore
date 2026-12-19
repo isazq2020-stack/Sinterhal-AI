@@ -1,0 +1,38 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# local env files (never commit secrets; keep only the template)
+.env
+.env.*
+!.env.example
+
+# Local models are large and cannot run on Vercel — keep them local only.
+/models/
+
+# Personal / unrelated documents should not be served publicly.
+/public/logos/*.pdf
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
