@@ -7,11 +7,11 @@ import { AgentConfigJsonSchema, AgentConfigRespSchema } from "@/data/ResponseSch
 import { currentUser } from "@clerk/nextjs/server";
 import { calculateNextScheduledRun, type AgentRunFrequency } from "@/lib/agent-schedule";
 import {
-  isHostedProviderConfigured,
-  requestHostedCompletion,
+  getHostedModelCandidates,
   requestLocalCompletion,
+  requestModelCompletion,
 } from "@/lib/ai/model-router";
-export const maxDuration = 120;
+export const maxDuration = 300;
 const REQUEST_TIMEOUT_MS = 10_000;
 const PRIMARY_MODEL = process.env.GEMINI_AGENT_MODEL?.trim() || "gemini-3.6-flash";
 const DEFAULT_TOOL_SLUGS = [
@@ -91,9 +91,25 @@ export async function POST(req: NextRequest) {
 
     let responseText = "";
     const providerErrors: string[] = [];
-    const apiKey = process.env.GOOGLE_CLOUD_GEMINI_API_KEY?.trim();
 
-    if (apiKey) {
+    for (const provider of getHostedModelCandidates("config")) {
+      if (responseText) break;
+      try {
+        console.info(`Generating agent configuration with ${provider.provider} (${provider.model}).`);
+        responseText = await requestModelCompletion(provider, completionMessages, {
+          signal: req.signal,
+          jsonMode: true,
+          timeoutMs: 120_000,
+        });
+      } catch (error) {
+        if (req.signal.aborted) throw error;
+        providerErrors.push(`${provider.provider}: ${error instanceof Error ? error.message : String(error)}`);
+        console.warn(`${provider.provider} failed to generate the agent configuration; trying the next provider.`, error);
+      }
+    }
+
+    const apiKey = process.env.GOOGLE_CLOUD_GEMINI_API_KEY?.trim();
+    if (!responseText && apiKey) {
       try {
         const ai = new GoogleGenAI({
           apiKey,
@@ -126,24 +142,7 @@ export async function POST(req: NextRequest) {
       } catch (error) {
         if (req.signal.aborted) throw error;
         providerErrors.push(`Gemini: ${error instanceof Error ? error.message : String(error)}`);
-        console.warn(`Gemini model ${PRIMARY_MODEL} failed; trying the next configuration provider.`, error);
-      }
-    } else {
-      console.info("Gemini key is not configured; trying the next configuration provider.");
-    }
-
-    if (!responseText && isHostedProviderConfigured()) {
-      try {
-        console.info("Generating agent configuration with the configured OpenAI-compatible provider.");
-        responseText = await requestHostedCompletion(completionMessages, {
-          signal: req.signal,
-          jsonMode: true,
-          timeoutMs: 120_000,
-        });
-      } catch (error) {
-        if (req.signal.aborted) throw error;
-        providerErrors.push(`OpenAI-compatible provider: ${error instanceof Error ? error.message : String(error)}`);
-        console.warn("Hosted configuration provider failed; trying the local configuration model.", error);
+        console.warn(`Gemini model ${PRIMARY_MODEL} failed; trying the local configuration model.`, error);
       }
     }
 

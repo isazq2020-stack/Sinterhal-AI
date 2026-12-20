@@ -2,17 +2,15 @@ import { CreatedAgentType } from "@/components/custom/agents/CreateAgent";
 import { getOrCreateAgentSession } from "./get-agent-composio-session";
 import { Agent, OpenAIProvider, setTracingDisabled } from "@openai/agents";
 import { browserbaseResearchTool } from "./browserbase-tool";
-import { getModelSettings, type AgentModelTask, type ModelRoute } from "./ai/model-router";
+import type { ModelSettings } from "./ai/model-router";
 
 export async function buildAgent(
     agentConfig: CreatedAgentType,
     userEmail: string,
-    task: AgentModelTask = "run",
-    route: ModelRoute = "primary",
+    modelSettings: ModelSettings,
 ) {
-    // The HMS OpenAI-compatible endpoint exposes Chat Completions. Keep the
-    // Agents SDK on that API instead of allowing a fallback to Responses.
-    const modelSettings = getModelSettings(task, route);
+    // The hosted endpoints expose Chat Completions. Keep the Agents SDK on
+    // that API instead of allowing a fallback to Responses.
     const provider = new OpenAIProvider({
         apiKey: modelSettings.apiKey,
         baseURL: modelSettings.baseURL,

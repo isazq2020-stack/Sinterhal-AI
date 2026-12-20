@@ -1,14 +1,93 @@
 /** Task-specific model selection for Sinterhal's hosted and local providers. */
 export type AgentModelTask = "chat" | "run";
+export type ModelTask = AgentModelTask | "config";
 export type ModelRoute = "primary" | "local-fallback";
 
 export type ModelSettings = {
   model: string;
   baseURL: string;
   apiKey: string;
+  provider?: string;
 };
 
 const DEFAULT_LOCAL_BASE_URL = "http://127.0.0.1:9931/v1";
+
+type ProviderKey =
+  | "motapi"
+  | "tokenHarbor"
+  | "openai"
+  | "hms"
+  | "blueminds"
+  | "freepi";
+
+type ProviderEnv = {
+  label: string;
+  baseURL: string;
+  apiKey: string;
+  model: string;
+};
+
+const PROVIDERS: Record<ProviderKey, ProviderEnv> = {
+  motapi: {
+    label: "MotAPI",
+    baseURL: "MOTAPI_BASE_URL",
+    apiKey: "MOTAPI_API_KEY",
+    model: "MOTAPI_MODEL",
+  },
+  tokenHarbor: {
+    label: "Token Harbor",
+    baseURL: "TOKEN_HARBOR_BASE_URL",
+    apiKey: "TOKEN_HARBOR_API_KEY",
+    model: "TOKEN_HARBOR_MODEL",
+  },
+  openai: {
+    label: "OpenAI-compatible",
+    baseURL: "OPENAI_BASE_URL",
+    apiKey: "OPENAI_API_KEY",
+    model: "OPENAI_MODEL",
+  },
+  hms: {
+    label: "HMS",
+    baseURL: "HMS_BASE_URL",
+    apiKey: "HMS_API_KEY",
+    model: "HMS_MODEL",
+  },
+  blueminds: {
+    label: "BlueMinds",
+    baseURL: "BLUEMINDS_BASE_URL",
+    apiKey: "BLUEMINDS_API_KEY",
+    model: "BLUEMINDS_MODEL",
+  },
+  freepi: {
+    label: "FreePi",
+    baseURL: "FREEPI_BASE_URL",
+    apiKey: "FREEPI_API_KEY",
+    model: "FREEPI_MODEL",
+  },
+};
+
+/** The two dedicated providers for each job, tried in order. */
+const PRIMARY_CHAINS: Record<ModelTask, ProviderKey[]> = {
+  config: ["motapi", "tokenHarbor"],
+  run: ["openai", "hms"],
+  chat: ["blueminds", "freepi"],
+};
+
+/** Emergency fallbacks after a job's dedicated providers are exhausted. */
+const FALLBACK_ORDER: ProviderKey[] = [
+  "openai",
+  "freepi",
+  "tokenHarbor",
+  "motapi",
+  "blueminds",
+  "hms",
+];
+
+const MAX_CANDIDATES: Record<ModelTask, number> = {
+  config: 3,
+  run: 4,
+  chat: 4,
+};
 
 function envValue(name: string, fallback = ""): string {
   return process.env[name]?.trim() || fallback;
@@ -18,46 +97,61 @@ function normalizeBaseURL(value: string): string {
   return value.replace(/\/+$/, "");
 }
 
+function readProvider(key: ProviderKey): ModelSettings | null {
+  const definition = PROVIDERS[key];
+  const apiKey = envValue(definition.apiKey);
+  const baseURL = envValue(definition.baseURL);
+  const model = envValue(definition.model);
+  if (!apiKey || !baseURL || !model) return null;
+  return {
+    model,
+    baseURL: normalizeBaseURL(baseURL),
+    apiKey,
+    provider: definition.label,
+  };
+}
+
 /**
- * Gemini handles configuration generation separately. DeepSeek via the HMS
- * OpenAI-compatible endpoint handles chat and agent runs; local routes are
- * selected when the hosted request fails temporarily.
+ * Ordered hosted providers for a task: its dedicated providers first, then
+ * any other configured provider as an emergency fallback.
  */
-export function getModelSettings(
-  task: AgentModelTask,
-  route: ModelRoute = "primary",
-): ModelSettings {
-  if (route === "local-fallback") {
-    const modelEnv = task === "chat" ? "LOCAL_AGENT_CHAT_MODEL" : "LOCAL_AGENT_RUN_MODEL";
-    const modelFallback = task === "chat"
-      ? "Phi-4-mini-instruct-Q4_K_M"
-      : "gemma-4-E2B-it-Q4_K_M";
+export function getHostedModelCandidates(task: ModelTask): ModelSettings[] {
+  const ordered = [
+    ...PRIMARY_CHAINS[task],
+    ...FALLBACK_ORDER.filter((key) => !PRIMARY_CHAINS[task].includes(key)),
+  ];
+  const candidates: ModelSettings[] = [];
 
-    return {
-      model: envValue(modelEnv, modelFallback),
-      baseURL: normalizeBaseURL(envValue("LOCAL_LLM_BASE_URL", DEFAULT_LOCAL_BASE_URL)),
-      // Local OpenAI-compatible servers commonly ignore the key, but require
-      // a non-empty value in the OpenAI client.
-      apiKey: envValue("LOCAL_LLM_API_KEY", "local"),
-    };
+  for (const key of ordered) {
+    const settings = readProvider(key);
+    if (!settings) continue;
+    if (candidates.some((candidate) => candidate.provider === settings.provider)) continue;
+    candidates.push(settings);
+    if (candidates.length === MAX_CANDIDATES[task]) break;
   }
 
-  // Preferred: generic OPENAI_* names for any OpenAI-compatible provider.
-  // Legacy HMS_* names are still accepted as a fallback.
-  const model =
-    envValue("OPENAI_MODEL") ||
-    envValue("HMS_MODEL", "deepseek-v4.1-flash-free");
-  const baseURL =
-    envValue("OPENAI_BASE_URL") ||
-    envValue("HMS_BASE_URL", "https://100milionseek.top/v1");
-  const apiKey = envValue("OPENAI_API_KEY") || envValue("HMS_API_KEY");
-  if (!model || !baseURL || !apiKey) {
-    throw new Error(
-      "The hosted chat model is not fully configured. Set OPENAI_MODEL, OPENAI_BASE_URL, and OPENAI_API_KEY (or HMS_MODEL, HMS_BASE_URL, and HMS_API_KEY).",
-    );
-  }
+  return candidates;
+}
 
-  return { model, baseURL: normalizeBaseURL(baseURL), apiKey };
+/** True when at least one hosted provider is configured for the task. */
+export function hasHostedProviders(task: ModelTask): boolean {
+  return getHostedModelCandidates(task).length > 0;
+}
+
+/** Settings for the local llama.cpp fallback model used by a task. */
+export function getLocalModelSettings(task: ModelTask): ModelSettings {
+  const model = task === "config"
+    ? envValue("LOCAL_AGENT_CONFIG_MODEL", "Phi-4-mini-instruct-Q4_K_M")
+    : task === "chat"
+      ? envValue("LOCAL_AGENT_CHAT_MODEL", "Phi-4-mini-instruct-Q4_K_M")
+      : envValue("LOCAL_AGENT_RUN_MODEL", "gemma-4-E2B-it-Q4_K_M");
+
+  return {
+    model,
+    baseURL: normalizeBaseURL(envValue("LOCAL_LLM_BASE_URL", DEFAULT_LOCAL_BASE_URL)),
+    apiKey: envValue("LOCAL_LLM_API_KEY", "local"),
+    provider: "Local llama.cpp",
+  };
 }
 
 export type LocalChatMessage = {
@@ -71,7 +165,8 @@ type CompletionOptions = {
   timeoutMs?: number;
 };
 
-async function requestChatCompletion(
+/** Calls an OpenAI-compatible chat-completions endpoint. */
+export async function requestModelCompletion(
   settings: ModelSettings,
   messages: LocalChatMessage[],
   options: CompletionOptions = {},
@@ -112,7 +207,7 @@ async function requestChatCompletion(
       const detail = typeof payload?.error === "string"
         ? payload.error
         : payload?.error?.message;
-      throw new Error(`Model request failed (${response.status})${detail ? `: ${detail}` : "."}`);
+      throw new Error(`${settings.provider ?? "Model"} request failed (${response.status})${detail ? `: ${detail}` : "."}`);
     }
 
     const content = payload?.choices?.[0]?.message?.content;
@@ -121,7 +216,7 @@ async function requestChatCompletion(
       : Array.isArray(content)
         ? content.map((part) => part.text ?? "").join("")
         : "";
-    if (!text.trim()) throw new Error("The model returned an empty response.");
+    if (!text.trim()) throw new Error(`${settings.provider ?? "The model"} returned an empty response.`);
     return text.trim();
   } finally {
     clearTimeout(timeout);
@@ -129,32 +224,13 @@ async function requestChatCompletion(
   }
 }
 
-/** True when a hosted OpenAI-compatible provider (OPENAI_* or legacy HMS_*) has an API key. */
-export function isHostedProviderConfigured(): boolean {
-  return Boolean(envValue("OPENAI_API_KEY") || envValue("HMS_API_KEY"));
-}
-
-/** Calls the configured hosted OpenAI-compatible chat-completions endpoint. */
-export async function requestHostedCompletion(
-  messages: LocalChatMessage[],
-  options: CompletionOptions = {},
-): Promise<string> {
-  const settings = getModelSettings("chat", "primary");
-  return requestChatCompletion(settings, messages, { timeoutMs: 120_000, ...options });
-}
-
 /** Calls a local Ollama/llama.cpp OpenAI-compatible chat-completions endpoint. */
 export async function requestLocalCompletion(
-  task: "config" | AgentModelTask,
+  task: ModelTask,
   messages: LocalChatMessage[],
   options: CompletionOptions = {},
 ): Promise<string> {
-  const modelTask: AgentModelTask = task === "config" ? "chat" : task;
-  const settings = getModelSettings(modelTask, "local-fallback");
-  const model = task === "config"
-    ? envValue("LOCAL_AGENT_CONFIG_MODEL", "Phi-4-mini-instruct-Q4_K_M")
-    : settings.model;
-  return requestChatCompletion({ ...settings, model }, messages, options);
+  return requestModelCompletion(getLocalModelSettings(task), messages, options);
 }
 
 /** Avoid falling back on validation errors or other non-provider failures. */
