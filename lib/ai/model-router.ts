@@ -47,7 +47,7 @@ const PROVIDERS: Record<ProviderKey, ProviderEnv> = {
     model: "OPENAI_MODEL",
   },
   hms: {
-    label: "HMS",
+    label: "HMS / Token Harbor",
     baseURL: "HMS_BASE_URL",
     apiKey: "HMS_API_KEY",
     model: "HMS_MODEL",
@@ -69,8 +69,8 @@ const PROVIDERS: Record<ProviderKey, ProviderEnv> = {
 /** The two dedicated providers for each job, tried in order. */
 const PRIMARY_CHAINS: Record<ModelTask, ProviderKey[]> = {
   config: ["motapi", "tokenHarbor"],
-  // HMS is currently suspended, so FreePi is the working second run provider.
-  run: ["openai", "freepi"],
+  // HMS now points to a working Token Harbor account, so it is the second run provider.
+  run: ["openai", "hms"],
   // BlueMinds is limited to ~8 requests/minute, so FreePi goes first.
   chat: ["freepi", "blueminds"],
 };
