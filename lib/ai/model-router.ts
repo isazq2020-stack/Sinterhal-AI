@@ -42,11 +42,19 @@ export function getModelSettings(
     };
   }
 
-  const model = envValue("HMS_MODEL", "deepseek-v4.1-flash-free");
-  const baseURL = envValue("HMS_BASE_URL", "https://100milionseek.top/v1");
-  const apiKey = envValue("HMS_API_KEY");
+  // Preferred: generic OPENAI_* names for any OpenAI-compatible provider.
+  // Legacy HMS_* names are still accepted as a fallback.
+  const model =
+    envValue("OPENAI_MODEL") ||
+    envValue("HMS_MODEL", "deepseek-v4.1-flash-free");
+  const baseURL =
+    envValue("OPENAI_BASE_URL") ||
+    envValue("HMS_BASE_URL", "https://100milionseek.top/v1");
+  const apiKey = envValue("OPENAI_API_KEY") || envValue("HMS_API_KEY");
   if (!model || !baseURL || !apiKey) {
-    throw new Error("DeepSeek's hosted provider is not fully configured. Set HMS_MODEL, HMS_BASE_URL, and HMS_API_KEY.");
+    throw new Error(
+      "The hosted chat model is not fully configured. Set OPENAI_MODEL, OPENAI_BASE_URL, and OPENAI_API_KEY (or HMS_MODEL, HMS_BASE_URL, and HMS_API_KEY).",
+    );
   }
 
   return { model, baseURL: normalizeBaseURL(baseURL), apiKey };
