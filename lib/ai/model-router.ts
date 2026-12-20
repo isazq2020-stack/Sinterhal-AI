@@ -69,8 +69,10 @@ const PROVIDERS: Record<ProviderKey, ProviderEnv> = {
 /** The two dedicated providers for each job, tried in order. */
 const PRIMARY_CHAINS: Record<ModelTask, ProviderKey[]> = {
   config: ["motapi", "tokenHarbor"],
-  run: ["openai", "hms"],
-  chat: ["blueminds", "freepi"],
+  // HMS is currently suspended, so FreePi is the working second run provider.
+  run: ["openai", "freepi"],
+  // BlueMinds is limited to ~8 requests/minute, so FreePi goes first.
+  chat: ["freepi", "blueminds"],
 };
 
 /** Emergency fallbacks after a job's dedicated providers are exhausted. */
@@ -82,6 +84,32 @@ const FALLBACK_ORDER: ProviderKey[] = [
   "blueminds",
   "hms",
 ];
+
+const PROVIDER_ALIASES: Record<string, ProviderKey> = {
+  motapi: "motapi",
+  tokenharbor: "tokenHarbor",
+  "token-harbor": "tokenHarbor",
+  token_harbor: "tokenHarbor",
+  openai: "openai",
+  hms: "hms",
+  blueminds: "blueminds",
+  "blue-minds": "blueminds",
+  freepi: "freepi",
+  "free-pi": "freepi",
+};
+
+/** Optional comma-separated override, e.g. RUN_PROVIDER_ORDER=openai,freepi,hms */
+function providerOrderFromEnv(task: ModelTask): ProviderKey[] | null {
+  const raw = envValue(`${task.toUpperCase()}_PROVIDER_ORDER`);
+  if (!raw) return null;
+
+  const parsed = raw
+    .split(",")
+    .map((value) => PROVIDER_ALIASES[value.trim().toLowerCase()])
+    .filter((value): value is ProviderKey => Boolean(value));
+
+  return parsed.length > 0 ? parsed : null;
+}
 
 const MAX_CANDIDATES: Record<ModelTask, number> = {
   config: 3,
@@ -116,7 +144,8 @@ function readProvider(key: ProviderKey): ModelSettings | null {
  * any other configured provider as an emergency fallback.
  */
 export function getHostedModelCandidates(task: ModelTask): ModelSettings[] {
-  const ordered = [
+  const override = providerOrderFromEnv(task);
+  const ordered = override ?? [
     ...PRIMARY_CHAINS[task],
     ...FALLBACK_ORDER.filter((key) => !PRIMARY_CHAINS[task].includes(key)),
   ];
