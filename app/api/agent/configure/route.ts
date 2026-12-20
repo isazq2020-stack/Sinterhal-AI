@@ -3,10 +3,15 @@ import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { desc, eq, and, inArray } from "drizzle-orm";
 import { AgentConfig, AgentRun, db, tools } from "@/db";
 import { AgenticSystemConfigPrompt } from "@/data/Prompt";
-import { AgentConfigRespSchema } from "@/data/ResponseSchema";
+import { AgentConfigJsonSchema, AgentConfigRespSchema } from "@/data/ResponseSchema";
 import { currentUser } from "@clerk/nextjs/server";
 import { calculateNextScheduledRun, type AgentRunFrequency } from "@/lib/agent-schedule";
-import { requestLocalCompletion } from "@/lib/ai/model-router";
+import {
+  isHostedProviderConfigured,
+  requestHostedCompletion,
+  requestLocalCompletion,
+} from "@/lib/ai/model-router";
+export const maxDuration = 120;
 const REQUEST_TIMEOUT_MS = 10_000;
 const PRIMARY_MODEL = process.env.GEMINI_AGENT_MODEL?.trim() || "gemini-3.6-flash";
 const DEFAULT_TOOL_SLUGS = [
@@ -79,9 +84,15 @@ export async function POST(req: NextRequest) {
     const contents = AgenticSystemConfigPrompt
       .replace("{USER_PROMPT}", `${prompt.trim()}${answersContext}\n\nUser timezone: ${timezone}`)
       .replace("{{AVAILABLE_TOOLS}}", availableTools);
+    const completionMessages = [{
+      role: "user" as const,
+      content: `${contents}\n\nRESPONSE FORMAT:\nReturn only one valid JSON object (no markdown fences, no commentary) that strictly matches this JSON Schema:\n${JSON.stringify(AgentConfigJsonSchema)}`,
+    }];
 
-    let responseText: string;
+    let responseText = "";
+    const providerErrors: string[] = [];
     const apiKey = process.env.GOOGLE_CLOUD_GEMINI_API_KEY?.trim();
+
     if (apiKey) {
       try {
         const ai = new GoogleGenAI({
@@ -114,20 +125,44 @@ export async function POST(req: NextRequest) {
         responseText = response.text;
       } catch (error) {
         if (req.signal.aborted) throw error;
-        console.warn(`Gemini model ${PRIMARY_MODEL} failed; immediately switching to the local configuration model.`, error);
-        responseText = await requestLocalCompletion(
-          "config",
-          [{ role: "user", content: contents }],
-          { signal: req.signal, jsonMode: true, timeoutMs: 120_000 },
-        );
+        providerErrors.push(`Gemini: ${error instanceof Error ? error.message : String(error)}`);
+        console.warn(`Gemini model ${PRIMARY_MODEL} failed; trying the next configuration provider.`, error);
       }
     } else {
-      console.info("Gemini key is not configured; using the local configuration model.");
-      responseText = await requestLocalCompletion(
-        "config",
-        [{ role: "user", content: contents }],
-        { signal: req.signal, jsonMode: true, timeoutMs: 120_000 },
-      );
+      console.info("Gemini key is not configured; trying the next configuration provider.");
+    }
+
+    if (!responseText && isHostedProviderConfigured()) {
+      try {
+        console.info("Generating agent configuration with the configured OpenAI-compatible provider.");
+        responseText = await requestHostedCompletion(completionMessages, {
+          signal: req.signal,
+          jsonMode: true,
+          timeoutMs: 120_000,
+        });
+      } catch (error) {
+        if (req.signal.aborted) throw error;
+        providerErrors.push(`OpenAI-compatible provider: ${error instanceof Error ? error.message : String(error)}`);
+        console.warn("Hosted configuration provider failed; trying the local configuration model.", error);
+      }
+    }
+
+    if (!responseText) {
+      try {
+        console.info("Generating agent configuration with the local configuration model.");
+        responseText = await requestLocalCompletion("config", completionMessages, {
+          signal: req.signal,
+          jsonMode: true,
+          timeoutMs: 120_000,
+        });
+      } catch (error) {
+        if (req.signal.aborted) throw error;
+        providerErrors.push(`Local model: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+
+    if (!responseText) {
+      throw new Error(`No configuration provider succeeded. ${providerErrors.join(" | ")}`);
     }
 
     let aiOutput: {
@@ -155,7 +190,14 @@ export async function POST(req: NextRequest) {
         .trim()
         .replace(/^```(?:json)?\s*/i, "")
         .replace(/\s*```$/, "");
-      aiOutput = JSON.parse(jsonText);
+      try {
+        aiOutput = JSON.parse(jsonText);
+      } catch {
+        const start = jsonText.indexOf("{");
+        const end = jsonText.lastIndexOf("}");
+        if (start === -1 || end <= start) throw new Error("No JSON object found in the response.");
+        aiOutput = JSON.parse(jsonText.slice(start, end + 1));
+      }
     } catch {
       console.error("The configuration model returned invalid JSON:", responseText);
       return NextResponse.json({ error: "The model returned an invalid agent configuration. Try again." }, { status: 502 });
@@ -163,7 +205,7 @@ export async function POST(req: NextRequest) {
 
     if (aiOutput.status === "ready") {
       if (!aiOutput.config || !Array.isArray(aiOutput.config.steps) || aiOutput.config.steps.length === 0) {
-        console.error("Gemini returned a ready configuration without any workflow steps.");
+        console.error("The configuration model returned a ready configuration without any workflow steps.");
         return NextResponse.json(
           { error: "The model returned an incomplete agent configuration. Try again." },
           { status: 502 },

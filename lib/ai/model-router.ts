@@ -65,22 +65,22 @@ export type LocalChatMessage = {
   content: string;
 };
 
-type LocalCompletionOptions = {
+type CompletionOptions = {
   signal?: AbortSignal;
   jsonMode?: boolean;
   timeoutMs?: number;
 };
 
-/** Calls a local Ollama/llama.cpp OpenAI-compatible chat-completions endpoint. */
-export async function requestLocalCompletion(
-  task: "config" | AgentModelTask,
+async function requestChatCompletion(
+  settings: ModelSettings,
   messages: LocalChatMessage[],
-  options: LocalCompletionOptions = {},
+  options: CompletionOptions = {},
 ): Promise<string> {
-  const modelTask: AgentModelTask = task === "config" ? "chat" : task;
-  const settings = getModelSettings(modelTask, "local-fallback");
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(new Error("Local model request timed out.")), options.timeoutMs ?? 90_000);
+  const timeout = setTimeout(
+    () => controller.abort(new Error("Model request timed out.")),
+    options.timeoutMs ?? 90_000,
+  );
   const forwardAbort = () => controller.abort(options.signal?.reason);
 
   if (options.signal?.aborted) forwardAbort();
@@ -94,9 +94,7 @@ export async function requestLocalCompletion(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: task === "config"
-          ? envValue("LOCAL_AGENT_CONFIG_MODEL", "Phi-4-mini-instruct-Q4_K_M")
-          : settings.model,
+        model: settings.model,
         messages,
         temperature: 0.2,
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {}),
@@ -114,7 +112,7 @@ export async function requestLocalCompletion(
       const detail = typeof payload?.error === "string"
         ? payload.error
         : payload?.error?.message;
-      throw new Error(`Local model request failed (${response.status})${detail ? `: ${detail}` : "."}`);
+      throw new Error(`Model request failed (${response.status})${detail ? `: ${detail}` : "."}`);
     }
 
     const content = payload?.choices?.[0]?.message?.content;
@@ -123,12 +121,40 @@ export async function requestLocalCompletion(
       : Array.isArray(content)
         ? content.map((part) => part.text ?? "").join("")
         : "";
-    if (!text.trim()) throw new Error("The local model returned an empty response.");
+    if (!text.trim()) throw new Error("The model returned an empty response.");
     return text.trim();
   } finally {
     clearTimeout(timeout);
     options.signal?.removeEventListener("abort", forwardAbort);
   }
+}
+
+/** True when a hosted OpenAI-compatible provider (OPENAI_* or legacy HMS_*) has an API key. */
+export function isHostedProviderConfigured(): boolean {
+  return Boolean(envValue("OPENAI_API_KEY") || envValue("HMS_API_KEY"));
+}
+
+/** Calls the configured hosted OpenAI-compatible chat-completions endpoint. */
+export async function requestHostedCompletion(
+  messages: LocalChatMessage[],
+  options: CompletionOptions = {},
+): Promise<string> {
+  const settings = getModelSettings("chat", "primary");
+  return requestChatCompletion(settings, messages, { timeoutMs: 120_000, ...options });
+}
+
+/** Calls a local Ollama/llama.cpp OpenAI-compatible chat-completions endpoint. */
+export async function requestLocalCompletion(
+  task: "config" | AgentModelTask,
+  messages: LocalChatMessage[],
+  options: CompletionOptions = {},
+): Promise<string> {
+  const modelTask: AgentModelTask = task === "config" ? "chat" : task;
+  const settings = getModelSettings(modelTask, "local-fallback");
+  const model = task === "config"
+    ? envValue("LOCAL_AGENT_CONFIG_MODEL", "Phi-4-mini-instruct-Q4_K_M")
+    : settings.model;
+  return requestChatCompletion({ ...settings, model }, messages, options);
 }
 
 /** Avoid falling back on validation errors or other non-provider failures. */

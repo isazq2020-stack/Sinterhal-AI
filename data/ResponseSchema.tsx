@@ -138,3 +138,41 @@ export const AgentConfigRespSchema = {
 
   required: ["status", "clarificationQuestions", "config"],
 };
+
+type GeminiSchemaNode = {
+  type?: string;
+  description?: string;
+  enum?: unknown[];
+  required?: string[];
+  properties?: Record<string, GeminiSchemaNode>;
+  items?: GeminiSchemaNode;
+};
+
+const GEMINI_TO_JSON_SCHEMA_TYPE: Record<string, string> = {
+  OBJECT: "object",
+  ARRAY: "array",
+  STRING: "string",
+  BOOLEAN: "boolean",
+  NUMBER: "number",
+  INTEGER: "integer",
+};
+
+/** Converts the Gemini response schema into standard JSON Schema for OpenAI-compatible providers. */
+function toStandardJsonSchema(node: GeminiSchemaNode): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (node.type) out.type = GEMINI_TO_JSON_SCHEMA_TYPE[node.type] ?? node.type.toLowerCase();
+  if (node.description) out.description = node.description;
+  if (Array.isArray(node.enum)) out.enum = node.enum;
+  if (Array.isArray(node.required)) out.required = node.required;
+  if (node.properties) {
+    out.properties = Object.fromEntries(
+      Object.entries(node.properties).map(([key, value]) => [key, toStandardJsonSchema(value)]),
+    );
+  }
+  if (node.items) out.items = toStandardJsonSchema(node.items);
+  return out;
+}
+
+export const AgentConfigJsonSchema = toStandardJsonSchema(
+  AgentConfigRespSchema as unknown as GeminiSchemaNode,
+);
