@@ -20,7 +20,8 @@ type ProviderKey =
   | "blueminds"
   | "freepi"
   | "zai"
-  | "tokenrouter";
+  | "tokenrouter"
+  | "sandbase";
 
 type ProviderEnv = {
   label: string;
@@ -78,6 +79,12 @@ const PROVIDERS: Record<ProviderKey, ProviderEnv> = {
     apiKey: "TR_API_KEY",
     model: "TR_MODEL",
   },
+  sandbase: {
+    label: "SandBase",
+    baseURL: "SANDBASE_BASE_URL",
+    apiKey: "SANDBASE_API_KEY",
+    model: "SANDBASE_MODEL",
+  },
 };
 
 /** The dedicated providers for each job, tried in order. */
@@ -100,6 +107,7 @@ const FALLBACK_ORDER: ProviderKey[] = [
   "hms",
   "zai",
   "tokenrouter",
+  "sandbase",
 ];
 
 const PROVIDER_ALIASES: Record<string, ProviderKey> = {
@@ -119,6 +127,9 @@ const PROVIDER_ALIASES: Record<string, ProviderKey> = {
   tokenrouter: "tokenrouter",
   "token-router": "tokenrouter",
   tr: "tokenrouter",
+  sandbase: "sandbase",
+  "sand-base": "sandbase",
+  "sandbase.ai": "sandbase",
 };
 
 /** Optional comma-separated override, e.g. RUN_PROVIDER_ORDER=openai,freepi,hms */
