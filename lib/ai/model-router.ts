@@ -22,7 +22,8 @@ type ProviderKey =
   | "zai"
   | "tokenrouter"
   | "sandbase"
-  | "deepseek";
+  | "deepseek"
+  | "tokenrouter2";
 
 type ProviderEnv = {
   label: string;
@@ -92,6 +93,12 @@ const PROVIDERS: Record<ProviderKey, ProviderEnv> = {
     apiKey: "DEEPSEEK_API_KEY",
     model: "DEEPSEEK_MODEL",
   },
+  tokenrouter2: {
+    label: "TokenRouter #2",
+    baseURL: "TR2_BASE_URL",
+    apiKey: "TR2_API_KEY",
+    model: "TR2_MODEL",
+  },
 };
 
 /** The dedicated providers for each job, tried in order. */
@@ -100,8 +107,8 @@ const PRIMARY_CHAINS: Record<ModelTask, ProviderKey[]> = {
   config: ["motapi", "tokenHarbor", "tokenrouter"],
   // Runs are tool-heavy and burn the most tokens, so they get 5 providers.
   run: ["openai", "hms", "freepi", "tokenrouter", "motapi"],
-  // Chat is usually lighter; 3 fast tool-capable providers is enough.
-  chat: ["tokenrouter", "freepi", "blueminds"],
+  // Chat uses two TokenRouter accounts + FreePi (3 fast, tool-capable providers).
+  chat: ["tokenrouter2", "tokenrouter", "freepi"],
 };
 
 /** Emergency fallbacks after a job's dedicated providers are exhausted. */
@@ -116,6 +123,7 @@ const FALLBACK_ORDER: ProviderKey[] = [
   "tokenrouter",
   "sandbase",
   "deepseek",
+  "tokenrouter2",
 ];
 
 const PROVIDER_ALIASES: Record<string, ProviderKey> = {
@@ -140,6 +148,9 @@ const PROVIDER_ALIASES: Record<string, ProviderKey> = {
   "sandbase.ai": "sandbase",
   deepseek: "deepseek",
   ds: "deepseek",
+  tokenrouter2: "tokenrouter2",
+  "token-router-2": "tokenrouter2",
+  tr2: "tokenrouter2",
 };
 
 /** Optional comma-separated override, e.g. RUN_PROVIDER_ORDER=openai,freepi,hms */
