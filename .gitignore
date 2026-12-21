@@ -19,10 +19,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# local env files (never commit secrets; keep only the template)
+# local env files (never commit secrets)
 .env
 .env.*
-!.env.example
 
 # Local models are large and cannot run on Vercel — keep them local only.
 /models/
