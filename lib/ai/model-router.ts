@@ -80,13 +80,14 @@ const PROVIDERS: Record<ProviderKey, ProviderEnv> = {
   },
 };
 
-/** The two dedicated providers for each job, tried in order. */
+/** The dedicated providers for each job, tried in order. */
 const PRIMARY_CHAINS: Record<ModelTask, ProviderKey[]> = {
-  config: ["motapi", "tokenHarbor"],
-  // HMS now points to a working Token Harbor account, so it is the second run provider.
-  run: ["openai", "hms"],
-  // BlueMinds is limited to ~8 requests/minute, so FreePi goes first.
-  chat: ["freepi", "blueminds"],
+  // Config is infrequent but token-heavy, so 3 solid JSON-capable providers.
+  config: ["motapi", "tokenHarbor", "tokenrouter"],
+  // Runs are tool-heavy and burn the most tokens, so they get 5 providers.
+  run: ["openai", "hms", "freepi", "tokenrouter", "motapi"],
+  // Chat is usually lighter; 3 fast tool-capable providers is enough.
+  chat: ["tokenrouter", "freepi", "blueminds"],
 };
 
 /** Emergency fallbacks after a job's dedicated providers are exhausted. */
@@ -135,8 +136,8 @@ function providerOrderFromEnv(task: ModelTask): ProviderKey[] | null {
 
 const MAX_CANDIDATES: Record<ModelTask, number> = {
   config: 3,
-  run: 4,
-  chat: 4,
+  run: 5,
+  chat: 3,
 };
 
 function envValue(name: string, fallback = ""): string {
