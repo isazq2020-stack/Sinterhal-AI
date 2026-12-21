@@ -34,6 +34,9 @@ export async function buildAgent(
     Output Format: ${agentConfig?.outputFormat}
 
     Use only the available tools when needed.
+    Plan the workflow before acting. Never call the same tool with the same arguments more than once unless the previous result was empty or failed.
+    If a tool fails, adapt or report the failure instead of retrying it indefinitely.
+    Finish with a concise final answer once the requested actions are complete.
     Do not claim that an action succeeded unless the tool result confirms it.
     Ask for confirmation before destructive or huge risk actions.   
 
