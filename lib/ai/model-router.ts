@@ -21,7 +21,8 @@ type ProviderKey =
   | "freepi"
   | "zai"
   | "tokenrouter"
-  | "sandbase";
+  | "sandbase"
+  | "deepseek";
 
 type ProviderEnv = {
   label: string;
@@ -85,6 +86,12 @@ const PROVIDERS: Record<ProviderKey, ProviderEnv> = {
     apiKey: "SANDBASE_API_KEY",
     model: "SANDBASE_MODEL",
   },
+  deepseek: {
+    label: "DeepSeek",
+    baseURL: "DEEPSEEK_BASE_URL",
+    apiKey: "DEEPSEEK_API_KEY",
+    model: "DEEPSEEK_MODEL",
+  },
 };
 
 /** The dedicated providers for each job, tried in order. */
@@ -108,6 +115,7 @@ const FALLBACK_ORDER: ProviderKey[] = [
   "zai",
   "tokenrouter",
   "sandbase",
+  "deepseek",
 ];
 
 const PROVIDER_ALIASES: Record<string, ProviderKey> = {
@@ -130,6 +138,8 @@ const PROVIDER_ALIASES: Record<string, ProviderKey> = {
   sandbase: "sandbase",
   "sand-base": "sandbase",
   "sandbase.ai": "sandbase",
+  deepseek: "deepseek",
+  ds: "deepseek",
 };
 
 /** Optional comma-separated override, e.g. RUN_PROVIDER_ORDER=openai,freepi,hms */
