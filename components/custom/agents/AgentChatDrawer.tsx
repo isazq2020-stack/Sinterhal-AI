@@ -22,6 +22,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/components/ui/toast";
 import type { CreatedAgentType } from "./CreateAgent";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -426,6 +427,10 @@ export default function AgentChatDrawer({
         ...currentMessages,
         makeMessage("assistant", assistantReply),
       ]);
+      toast.add({
+        type: "success",
+        title: `${agent.name || "Agent"} replied.`,
+      });
     } catch (error: unknown) {
       if (!axios.isCancel(error) && !controller.signal.aborted) {
         const errorMessage = axios.isAxiosError(error)

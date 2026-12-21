@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { AIAgentsQuestions } from "@/components/custom/agents/AIAgentsQuestions";
 import type { ClarificationAnswers } from "@/components/custom/agents/AIAgentsQuestions";
 import NewAgentCard from "./NewAgentCard";
+import { toast } from "@/components/ui/toast";
 
 type AgentConfigResp = {
     status: "needs_clarification" | "ready";
@@ -184,6 +185,12 @@ export function CreateAgent() {
         return;
       }
       setConfigResult(generatedResult);
+      toast.add({
+        type: generatedResult.status === "ready" ? "success" : "info",
+        title: generatedResult.status === "ready"
+          ? "Agent configuration is ready."
+          : "A few details are needed to finish your agent.",
+      });
       retryRequest.current = null;
     } catch (error: unknown) {
       if (axios.isCancel(error) || controller.signal.aborted) {
@@ -224,6 +231,12 @@ export function CreateAgent() {
         return;
       }
       setConfigResult(generatedResult);
+      toast.add({
+        type: generatedResult.status === "ready" ? "success" : "info",
+        title: generatedResult.status === "ready"
+          ? "Agent configuration is ready."
+          : "A few details are needed to finish your agent.",
+      });
       retryRequest.current = null;
     } catch (error: unknown) {
       if (axios.isCancel(error) || controller.signal.aborted) {
@@ -268,6 +281,10 @@ export function CreateAgent() {
       }
 
       setCreatedAgent(agent);
+      toast.add({
+        type: "success",
+        title: `${agent.name || "Agent"} has been created successfully.`,
+      });
       retryRequest.current = null;
     } catch (error: unknown) {
       if (axios.isCancel(error) || controller.signal.aborted) {

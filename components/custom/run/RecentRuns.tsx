@@ -18,6 +18,33 @@ type Props = {
     agentRunList: AgentRunType[],
 }
 
+function getOutputText(output: unknown): string {
+    if (output == null) return "";
+    if (typeof output === "string") return output;
+    if (typeof output === "object" && "finalOutput" in output) {
+        const finalOutput = (output as { finalOutput?: unknown }).finalOutput;
+        if (typeof finalOutput === "string") return finalOutput;
+    }
+    try {
+        return JSON.stringify(output);
+    } catch {
+        return String(output);
+    }
+}
+
+function getResultPreview(run: AgentRunType): { text: string; isError: boolean } {
+    const status = run.status?.toLowerCase();
+    if (status === "failed") {
+        return { text: run.error ? String(run.error) : "This run failed.", isError: true };
+    }
+    const outputText = getOutputText(run.output).replace(/\s+/g, " ").trim();
+    if (outputText) return { text: outputText, isError: false };
+    if (status && ["scheduled", "queued", "running"].includes(status)) {
+        return { text: "Waiting for the agent to finish…", isError: false };
+    }
+    return { text: "No output was saved for this run.", isError: false };
+}
+
 export default function RecentRuns({agentRunList}:Props){
 
     const renderStatus = (status: string) => {
@@ -36,11 +63,11 @@ export default function RecentRuns({agentRunList}:Props){
         <div className = 'mt-12 space-y-4'>
             <h2 className='text-2xl font-bold tracking-tight text-slate-100'>Recent Runs</h2>
             <div className='mt-3 overflow-x-auto rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900 via-slate-900 to-violet-950/30 shadow-lg shadow-black/20 ring-1 ring-white/5'>
-                <Table className="min-w-[760px]">
-                <TableCaption className="py-4 text-sm text-slate-400">All recent agents log.</TableCaption>
+                <Table className="min-w-[860px]">
+                <TableCaption className="py-4 text-sm text-slate-400">All recent agent runs.</TableCaption>
                 <TableHeader>
                     <TableRow className="border-b border-slate-700 bg-slate-800/70 hover:bg-slate-800/70">
-                        <TableHead className="w-[140px] px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-300">Agent</TableHead>
+                        <TableHead className="w-[150px] px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-300">Agent</TableHead>
                         <TableHead className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-300">Task</TableHead>
                         <TableHead className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-300">Status</TableHead>
                         <TableHead className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-300">Updated</TableHead>
@@ -49,15 +76,29 @@ export default function RecentRuns({agentRunList}:Props){
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {agentRunList.map((run,index)=>(
-                    <TableRow key={run.id ?? index} className='border-b border-slate-800/80 transition-colors duration-150 hover:bg-violet-500/[0.07] last:border-0'>
-                        <TableCell className="max-w-[180px] px-5 py-4 font-semibold text-slate-100">{run?.name}</TableCell>
-                        <TableCell className="max-w-[240px] truncate px-5 py-4 text-slate-300">{run.task}</TableCell>
-                        <TableCell className="px-5 py-4">{renderStatus(run.status)}</TableCell>
-                        <TableCell className="whitespace-nowrap px-5 py-4 text-sm text-slate-400">{run.completedAt ? moment(run.completedAt).fromNow() : moment(run.createdAt).fromNow()}</TableCell>
-                        <TableCell className="px-5 py-4"><View run={run} /></TableCell>
-                    </TableRow> 
-                    ))}
+                    {agentRunList.length === 0 ? (
+                        <TableRow className='border-0'>
+                            <TableCell colSpan={6} className="px-5 py-10 text-center text-sm text-slate-400">
+                                No agent runs yet. Run an agent to see its result here.
+                            </TableCell>
+                        </TableRow>
+                    ) : agentRunList.map((run,index)=>{
+                        const preview = getResultPreview(run);
+                        return (
+                        <TableRow key={run.id ?? index} className='border-b border-slate-800/80 transition-colors duration-150 hover:bg-violet-500/[0.07] last:border-0'>
+                            <TableCell className="max-w-[180px] px-5 py-4 font-semibold text-slate-100">{run?.name}</TableCell>
+                            <TableCell className="max-w-[240px] truncate px-5 py-4 text-slate-300">{run.task}</TableCell>
+                            <TableCell className="px-5 py-4">{renderStatus(run.status)}</TableCell>
+                            <TableCell className="whitespace-nowrap px-5 py-4 text-sm text-slate-400">{run.completedAt ? moment(run.completedAt).fromNow() : moment(run.createdAt).fromNow()}</TableCell>
+                            <TableCell className={`max-w-[260px] truncate px-5 py-4 text-sm ${preview.isError ? "text-rose-300" : "text-slate-300"}`} title={preview.text}>
+                                {preview.text}
+                            </TableCell>
+                            <TableCell className="px-5 py-4 text-right">
+                                <View run={run} />
+                            </TableCell>
+                        </TableRow>
+                        );
+                    })}
                 </TableBody>
             </Table>
             </div>
