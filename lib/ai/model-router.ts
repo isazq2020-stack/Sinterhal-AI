@@ -18,7 +18,8 @@ type ProviderKey =
   | "openai"
   | "hms"
   | "blueminds"
-  | "freepi";
+  | "freepi"
+  | "zai";
 
 type ProviderEnv = {
   label: string;
@@ -64,6 +65,12 @@ const PROVIDERS: Record<ProviderKey, ProviderEnv> = {
     apiKey: "FREEPI_API_KEY",
     model: "FREEPI_MODEL",
   },
+  zai: {
+    label: "Z.ai",
+    baseURL: "ZAI_BASE_URL",
+    apiKey: "ZAI_API_KEY",
+    model: "ZAI_MODEL",
+  },
 };
 
 /** The two dedicated providers for each job, tried in order. */
@@ -83,6 +90,7 @@ const FALLBACK_ORDER: ProviderKey[] = [
   "motapi",
   "blueminds",
   "hms",
+  "zai",
 ];
 
 const PROVIDER_ALIASES: Record<string, ProviderKey> = {
@@ -96,6 +104,9 @@ const PROVIDER_ALIASES: Record<string, ProviderKey> = {
   "blue-minds": "blueminds",
   freepi: "freepi",
   "free-pi": "freepi",
+  zai: "zai",
+  "z.ai": "zai",
+  z_ai: "zai",
 };
 
 /** Optional comma-separated override, e.g. RUN_PROVIDER_ORDER=openai,freepi,hms */
