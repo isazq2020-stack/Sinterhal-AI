@@ -32,6 +32,7 @@ import {
 const navLinks = [
   { href: "#features", label: "Features" },
   { href: "#workflow", label: "How it works" },
+  { href: "#pricing", label: "Free beta" },
   { href: "#faq", label: "FAQ" },
 ];
 
@@ -884,6 +885,38 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Pricing */}
+      <section id="pricing" className="scroll-mt-24 pb-16 sm:pb-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <SectionHeading eyebrow="Free beta" title="Use Sinterhal for free during the beta.">
+            Billing and paid plans are currently disabled. There are no subscription
+            charges or in-app credit limits while we learn from early users.
+          </SectionHeading>
+
+          <div className="mx-auto mt-8 flex max-w-xl flex-col items-center gap-4 rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
+            <p className="text-sm leading-6 text-slate-600">
+              Create an account to join the beta. Model providers may still incur
+              operating costs for Sinterhal, so usage is monitored to keep the service reliable.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Link
+                href="/sign-up"
+                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white no-underline transition hover:bg-slate-800"
+              >
+                Create a free account
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/sign-in"
+                className="inline-flex items-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 no-underline transition hover:bg-slate-50"
+              >
+                Sign in
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* FAQ */}
       <section id="faq" className="scroll-mt-24 pb-16 sm:pb-24">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
@@ -980,6 +1013,9 @@ export default function Home() {
             </a>
             <a href="#workflow" className="no-underline transition-colors hover:text-slate-900">
               How it works
+            </a>
+            <a href="#pricing" className="no-underline transition-colors hover:text-slate-900">
+              Free beta
             </a>
             <a href="#faq" className="no-underline transition-colors hover:text-slate-900">
               FAQ

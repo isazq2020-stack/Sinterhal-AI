@@ -169,7 +169,20 @@ export async function POST(request: NextRequest) {
         .where(and(eq(AgentRun.id, manualRunId), eq(AgentRun.agentId, agentId)));
     }
 
-    return NextResponse.json({ finalOutput, runId: manualRunId, usedFallback: result.usedFallback });
+    return NextResponse.json({
+      finalOutput,
+      runId: manualRunId,
+      usedFallback: result.usedFallback,
+      usage: {
+        provider: result.provider,
+        model: result.model,
+        requests: result.usage.requests,
+        inputTokens: result.usage.inputTokens,
+        outputTokens: result.usage.outputTokens,
+        totalTokens: result.usage.totalTokens,
+        reported: result.usage.reported,
+      },
+    });
   } catch (error) {
     console.error("Failed to run agent:", error);
     if (manualRunId) {

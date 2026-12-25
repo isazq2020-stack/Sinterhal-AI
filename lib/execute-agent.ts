@@ -4,8 +4,10 @@ import { run } from "@openai/agents";
 import {
     getHostedModelCandidates,
     getLocalModelSettings,
+    isLocalModelFallbackEnabled,
     type AgentModelTask,
 } from "./ai/model-router";
+import { recordModelUsage } from "./billing/usage";
 
 const DEFAULT_MAX_TURNS = 20;
 
@@ -47,7 +49,36 @@ export async function executeAgent(
 
             try {
                 const result = await run(agent, runInput, { maxTurns });
-                return { finalOutput: result?.finalOutput, usedFallback: false };
+                const usage = result.runContext.usage;
+                try {
+                    await recordModelUsage({
+                        userEmail,
+                        agentId: agentConfig.agentId,
+                        task,
+                        provider: modelSettings.provider ?? "Unknown provider",
+                        model: modelSettings.model,
+                        requests: usage.requests,
+                        inputTokens: usage.inputTokens,
+                        outputTokens: usage.outputTokens,
+                        totalTokens: usage.totalTokens,
+                        usageReported: usage.requests > 0 || usage.totalTokens > 0,
+                    });
+                } catch (usageError) {
+                    console.error("Could not record model usage for completed agent run:", usageError);
+                }
+                return {
+                    finalOutput: result?.finalOutput,
+                    usedFallback: false,
+                    provider: modelSettings.provider ?? "Unknown provider",
+                    model: modelSettings.model,
+                    usage: {
+                        requests: usage.requests,
+                        inputTokens: usage.inputTokens,
+                        outputTokens: usage.outputTokens,
+                        totalTokens: usage.totalTokens,
+                        reported: usage.requests > 0 || usage.totalTokens > 0,
+                    },
+                };
             } finally {
                 agent.off("agent_tool_start", markToolExecutionStarted);
             }
@@ -75,6 +106,15 @@ export async function executeAgent(
         }
     }
 
+    if (!isLocalModelFallbackEnabled()) {
+        if (failures.length === 0) {
+            throw new Error(`No hosted ${task} model providers are configured.`);
+        }
+        throw new Error(
+            `All ${task} model providers failed. ${failures.join(" | ")} Local fallback is disabled in this environment.`,
+        );
+    }
+
     try {
         const fallbackSettings = getLocalModelSettings(task);
         console.info(
@@ -82,7 +122,38 @@ export async function executeAgent(
         );
         const fallbackAgent = await buildAgent(agentConfig, userEmail, fallbackSettings);
         const fallbackResult = await run(fallbackAgent, runInput, { maxTurns });
-        return { finalOutput: fallbackResult?.finalOutput, usedFallback: true };
+        const usage = fallbackResult.runContext.usage;
+        try {
+            await recordModelUsage({
+                userEmail,
+                agentId: agentConfig.agentId,
+                task,
+                provider: fallbackSettings.provider ?? "Local model",
+                model: fallbackSettings.model,
+                requests: usage.requests,
+                inputTokens: usage.inputTokens,
+                outputTokens: usage.outputTokens,
+                totalTokens: usage.totalTokens,
+                usageReported: usage.requests > 0 || usage.totalTokens > 0,
+            });
+        } catch (usageError) {
+            console.error("Could not record model usage for completed local fallback run:", usageError);
+        }
+        return {
+            finalOutput: fallbackResult?.finalOutput,
+            usedFallback: true,
+            provider: fallbackSettings.provider ?? "Local model",
+            model: fallbackSettings.model,
+            usage: {
+                requests: usage.requests,
+                inputTokens: usage.inputTokens,
+                outputTokens: usage.outputTokens,
+                totalTokens: usage.totalTokens,
+                reported:
+                    usage.requests > 0 ||
+                    usage.totalTokens > 0,
+            },
+        };
     } catch (localError) {
         if (failures.length === 0) {
             throw localError;

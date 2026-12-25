@@ -4,8 +4,8 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   name: text("name"),
   email: text("email").notNull().unique(),
-  agentCredits: integer("agentCredits").default(3),
-  usageCredits: integer("usageCredits").default(1000),
+  agentCredits: integer("agentCredits"),
+  usageCredits: integer("usageCredits"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -73,6 +73,46 @@ export const agentChatMessages = pgTable("agent_chat_messages", {
   content: text("content").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/**
+ * Provider-reported model usage for agent runs. Token counts are observable
+ * usage, not a USD charge; provider prices vary by model and may change.
+ */
+export const modelUsageEvents = pgTable(
+  "model_usage_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userEmail: text("user_email").notNull(),
+    agentId: varchar("agent_id").notNull(),
+    task: varchar("task", { length: 30 }).notNull(),
+    provider: varchar("provider", { length: 150 }).notNull(),
+    model: varchar("model", { length: 200 }).notNull(),
+    requests: integer("requests").notNull().default(0),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    totalTokens: integer("total_tokens").notNull().default(0),
+    usageReported: boolean("usage_reported").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("model_usage_user_created_idx").on(table.userEmail, table.createdAt),
+    index("model_usage_agent_created_idx").on(table.agentId, table.createdAt),
+  ],
+);
+
+/** Atomic daily execution counter used to guard hosted model spend. */
+export const dailyAgentUsage = pgTable(
+  "daily_agent_usage",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userEmail: text("user_email").notNull(),
+    dayKey: varchar("day_key", { length: 10 }).notNull(),
+    runCount: integer("run_count").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("daily_agent_usage_user_day_unique").on(table.userEmail, table.dayKey),
+  ],
+);
 
 export type AgentRunStatus =
   | "scheduled"

@@ -14,13 +14,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import type { CreatedAgentType } from "./CreateAgent";
@@ -36,7 +36,7 @@ type ChatMessage = {
   createdAt: Date;
 };
 
-type AgentChatDrawerProps = {
+type AgentChatModalProps = {
   agent: CreatedAgentType;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -303,11 +303,11 @@ function makeMessage(role: ChatRole, content: string): ChatMessage {
   };
 }
 
-export default function AgentChatDrawer({
+export default function AgentChatModal({
   agent,
   open,
   onOpenChange,
-}: AgentChatDrawerProps) {
+}: AgentChatModalProps) {
   const [prompt, setPrompt] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isAgentReplying, setIsAgentReplying] = useState(false);
@@ -471,12 +471,13 @@ export default function AgentChatDrawer({
   const visibleMessages = messages.filter((message) => message.content.trim().length > 0);
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent
-        side="right"
-        className="flex h-full w-full max-w-xl flex-col gap-0 p-0 sm:max-w-xl"
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        overlayClassName="bg-slate-950/55 backdrop-blur-sm"
+        className="flex h-[min(88dvh,820px)] w-[calc(100vw-2rem)] max-w-5xl flex-col gap-0 overflow-hidden border border-slate-200 bg-white p-0 shadow-2xl shadow-slate-950/25 sm:max-w-5xl"
       >
-        <SheetHeader className="flex-row items-center justify-between gap-3 border-b px-5 py-4 pr-14">
+        <DialogHeader className="flex-row items-center justify-between gap-3 border-b bg-white px-5 py-4 sm:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <ChatAvatar
               role="assistant"
@@ -485,10 +486,10 @@ export default function AgentChatDrawer({
             />
 
             <div className="min-w-0">
-              <SheetTitle className="truncate">Chat with {agentName}</SheetTitle>
-              <SheetDescription className="truncate">
+              <DialogTitle className="truncate text-base font-semibold">Chat with {agentName}</DialogTitle>
+              <DialogDescription className="truncate">
                 {agent.description || "Chat with your AI agent."}
-              </SheetDescription>
+              </DialogDescription>
             </div>
           </div>
 
@@ -504,7 +505,7 @@ export default function AgentChatDrawer({
             >
               <RotateCcw className="size-4" />
             </Button>
-            <SheetClose
+            <DialogClose
               render={
                 <Button
                   type="button"
@@ -515,12 +516,12 @@ export default function AgentChatDrawer({
               }
             >
               <X className="size-4" />
-            </SheetClose>
+            </DialogClose>
           </div>
-        </SheetHeader>
+        </DialogHeader>
 
-        <div className="flex min-h-0 flex-1 flex-col">
-          <ScrollArea className="min-h-0 flex-1 px-5 py-4">
+        <div className="flex min-h-0 flex-1 flex-col bg-slate-50/40">
+          <ScrollArea className="min-h-0 flex-1 px-5 py-5 sm:px-8">
             <div
               className="flex min-h-full flex-col gap-5"
               aria-live="polite"
@@ -563,7 +564,7 @@ export default function AgentChatDrawer({
             </div>
           </ScrollArea>
 
-          <div className="space-y-3 border-t bg-background p-4 sm:p-5">
+          <div className="space-y-3 border-t bg-white p-4 sm:p-6">
             {notice && (
               <p
                 role="status"
@@ -588,7 +589,7 @@ export default function AgentChatDrawer({
             </p>
           </div>
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

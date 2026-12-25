@@ -14,7 +14,6 @@ import {
 import { useContext } from "react";
 import { UserButton } from "@clerk/nextjs";
 import { UserDetailContext } from "@/context/UserDetailContext";
-import { Progress } from "@/components/ui/progress";
 import {
   Sidebar,
   SidebarContent,
@@ -123,22 +122,17 @@ export function AppSidebar() {
             <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-green-100">
               <CreditCard className="size-4 text-green-700" aria-hidden="true" />
             </span>
-            <span>Billing</span>
+            <span>Usage</span>
           </SidebarMenuButton>
         </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter>
-        <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
-          <h2 className="flex items-center justify-between text-sm font-medium text-slate-500">
-            Agents
-            <span>{userDetail?.agentCredits}/5</span>
-          </h2>
-          <h2 className="flex items-center justify-between text-sm font-medium text-slate-500">
-            Credits
-            <span>{userDetail?.usageCredits}</span>
-          </h2>
-          <Progress value={75} className="mt-2 w-full" aria-label="Credit usage" />
+        <div className="flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+          <h2 className="text-sm font-semibold text-emerald-900">Free beta</h2>
+          <p className="text-xs leading-5 text-emerald-800">
+            No subscription or in-app usage caps.
+          </p>
         </div>
 
         <div className="flex items-center gap-2 px-2 py-2">

@@ -15,7 +15,7 @@ import { Ellipsis, Play, Pause, Pencil, Trash, CalendarClockIcon, MessageCircle,
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/components/ui/toast";
 import AgentEditSheet from "./AgentEditSheet";
-import AgentChatDrawer from "./AgentChatDrawer";
+import AgentChatModal from "./AgentChatModal";
 import DeleteAgent from "./DeleteAgent";
 
 function MyAgents(){
@@ -24,7 +24,7 @@ function MyAgents(){
     const [editingAgent, setEditingAgent] = useState<CreatedAgentType | null>(null);
     const [openEditAgentSheet, setOpenEditAgentSheet] = useState(false);
     const [selectedEditAgent,setSelectedEditAgent] = useState<CreatedAgentType|null>();
-    const [openChatDrawer, setOpenChatDrawer] = useState(false);
+    const [openChatModal, setOpenChatModal] = useState(false);
     const [agentToDelete, setAgentToDelete] = useState<CreatedAgentType | null>(null);
     const [deletingAgentId, setDeletingAgentId] = useState<string | null>(null);
     const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -55,7 +55,7 @@ function MyAgents(){
                 title: `${agent.name || "Agent"} finished running.`,
             });
             setSelectedEditAgent(agent);
-            setOpenChatDrawer(true);
+            setOpenChatModal(true);
         } catch (error) {
             const message = axios.isAxiosError(error)
                 ? error.response?.data?.error ?? error.message
@@ -233,7 +233,7 @@ function MyAgents(){
                                 <Button
                                     className="bg-purple-700 hover:bg-purple-800 flex-1 mt-3"
                                     onClick={() => {
-                                        setOpenChatDrawer(true);
+                                        setOpenChatModal(true);
                                         setSelectedEditAgent(agent);
                                     }}
                                 >
@@ -269,12 +269,12 @@ function MyAgents(){
                 }}
                 onConfirm={() => { void deleteSelectedAgent(); }}
             />
-            {openChatDrawer && selectedEditAgent && (
-                <AgentChatDrawer
+            {openChatModal && selectedEditAgent && (
+                <AgentChatModal
                     agent={selectedEditAgent}
-                    open={openChatDrawer}
+                    open={openChatModal}
                     onOpenChange={(isOpen) => {
-                        setOpenChatDrawer(isOpen);
+                        setOpenChatModal(isOpen);
                         if (!isOpen) setSelectedEditAgent(null);
                     }}
                 />

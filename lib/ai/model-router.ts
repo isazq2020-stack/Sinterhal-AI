@@ -222,6 +222,14 @@ export function hasHostedProviders(task: ModelTask): boolean {
   return getHostedModelCandidates(task).length > 0;
 }
 
+/**
+ * Local model fallback is strictly for local development. It is never used on
+ * Vercel or in production, even if local model variables are present.
+ */
+export function isLocalModelFallbackEnabled(): boolean {
+  return process.env.NODE_ENV !== "production" && !process.env.VERCEL;
+}
+
 /** Settings for the local llama.cpp fallback model used by a task. */
 export function getLocalModelSettings(task: ModelTask): ModelSettings {
   const model = task === "config"

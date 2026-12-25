@@ -8,11 +8,22 @@ import moment from "moment";
 import {
   ArrowRight,
   CalendarClock,
+  CalendarDays,
+  Calculator,
   Check,
   CheckCircle2,
   Clock3,
+  Download,
+  FileText,
+  Github,
+  Globe,
+  Languages,
+  Mail,
+  Plug,
   RefreshCw,
+  Search,
   Sparkles,
+  Table2,
   TriangleAlert,
   Zap,
 } from "lucide-react";
@@ -28,6 +39,7 @@ import { currentUser } from '@clerk/nextjs/server';
 
 type ToolsType = {
     connected: string,
+    connectionSlug: string | null,
     name: string,
     icon: string,
     description: string,
@@ -35,6 +47,46 @@ type ToolsType = {
     slug: string,
     account: any
 
+}
+
+function getToolIcon(tool: ToolsType) {
+    const label = `${tool.slug} ${tool.name} ${tool.description}`.toLowerCase();
+    if (label.includes("github")) return Github;
+    if (label.includes("gmail") || label.includes("email")) return Mail;
+    if (label.includes("calendar")) return CalendarDays;
+    if (label.includes("search")) return Search;
+    if (label.includes("translat") || label.includes("language")) return Languages;
+    if (label.includes("csv") || label.includes("spreadsheet") || label.includes("sheet")) return Table2;
+    if (label.includes("calculator") || label.includes("calculat")) return Calculator;
+    if (label.includes("export") || label.includes("download")) return Download;
+    if (label.includes("file") || label.includes("document")) return FileText;
+    if (label.includes("web") || label.includes("page") || label.includes("reader")) return Globe;
+    if (label.includes("summar")) return Sparkles;
+    return Plug;
+}
+
+function ToolLogo({ tool }: { tool: ToolsType }) {
+    const [imageFailed, setImageFailed] = useState(false);
+    const Icon = getToolIcon(tool);
+
+    if (!tool.icon || imageFailed) {
+        return (
+            <div className="flex size-[35px] shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-hidden="true">
+                <Icon className="size-5" />
+            </div>
+        );
+    }
+
+    return (
+        <img
+            src={tool.icon}
+            alt=""
+            width={35}
+            height={35}
+            className="size-[35px] shrink-0 object-contain"
+            onError={() => setImageFailed(true)}
+        />
+    );
 }
 
 export default function Integrations(){
@@ -53,19 +105,20 @@ export default function Integrations(){
 
     const connectTool=async (slug: string)=>{
         setLoading(true)
-        const result = await axios.post('/api/integration/tools-connection',{
+        const result = await axios.post('/api/integrations/tools-connection',{
             slug: slug
         });
 
-        window.open(result?.data?.redirectUrl);
+        const redirectUrl = result?.data?.redirectUrl;
+        if (redirectUrl) window.location.assign(redirectUrl);
         setLoading(false)
     }
 
     const disconnectTool = async (connectedAcccountId:string) => {
         setLoading(true);
-        const result = await axios.delete('/api/integration/tools-connection',{
+        const result = await axios.delete('/api/integrations/tools-connection',{
             data:{
-                connectedAcccountId: connectedAcccountId
+                connectedAccountId: connectedAcccountId
             }
         });
         console.log(result.data);
@@ -80,12 +133,12 @@ export default function Integrations(){
             <p className='mt-1 text-muted-foreground'>Connect the tools your Agents need to get the work done.</p>
 
             <div className='grid md:grid-cols-2 lg:grid-cols-3 gap-5 mt-5'>
-                {toolList?.map((tool,index)=>(
-                    <div className='p-3 border rounded-2xl'>
+                {toolList?.map((tool)=>(
+                    <div key={tool.slug} className='p-3 border rounded-2xl'>
                         <div className='flex items-center'>
                             <div className='flex items-center justify-between '>
-                                <img src={tool.icon} width={35} height={35} />
-                                <Badge className={`text-xs ${tool.connected.toLowerCase().startsWith("connected") ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                                <ToolLogo tool={tool} />
+                                <Badge className={`text-xs ${!tool.connectionSlug ? "bg-muted text-muted-foreground" : tool.connected.startsWith("Connected") ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
                                     {tool.connected}
                                 </Badge>
                             </div>
@@ -95,9 +148,9 @@ export default function Integrations(){
                             </div>
                         </div>
                         <div className='mt-4'>
-                            {tool.connected.toLowerCase().startsWith("connected") ?
+                            {tool.connectionSlug && (tool.connected.startsWith("Connected") ?
                             <Button variant={'destructive'} className={'w-full bg-red-700 text-white hover:bg-red-800'} onClick={()=>disconnectTool(tool?.account?.id)} disabled={loading}>Disconnect</Button>:
-                            <Button className={'w-full bg-green-700 text-white hover:bg-green-800'} onClick={()=>connectTool(tool.slug)} disabled={loading}>Connect</Button>}
+                            <Button className={'w-full bg-green-700 text-white hover:bg-green-800'} onClick={()=>connectTool(tool.connectionSlug!)} disabled={loading}>Connect</Button>)}
                         </div>
                     </div>
                 ))}

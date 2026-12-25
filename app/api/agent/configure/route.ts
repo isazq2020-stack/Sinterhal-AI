@@ -8,6 +8,7 @@ import { currentUser } from "@clerk/nextjs/server";
 import { calculateNextScheduledRun, type AgentRunFrequency } from "@/lib/agent-schedule";
 import {
   getHostedModelCandidates,
+  isLocalModelFallbackEnabled,
   requestLocalCompletion,
   requestModelCompletion,
 } from "@/lib/ai/model-router";
@@ -142,11 +143,14 @@ export async function POST(req: NextRequest) {
       } catch (error) {
         if (req.signal.aborted) throw error;
         providerErrors.push(`Gemini: ${error instanceof Error ? error.message : String(error)}`);
-        console.warn(`Gemini model ${PRIMARY_MODEL} failed; trying the local configuration model.`, error);
+        console.warn(
+          `Gemini model ${PRIMARY_MODEL} failed${isLocalModelFallbackEnabled() ? "; trying the local configuration model" : ""}.`,
+          error,
+        );
       }
     }
 
-    if (!responseText) {
+    if (!responseText && isLocalModelFallbackEnabled()) {
       try {
         console.info("Generating agent configuration with the local configuration model.");
         responseText = await requestLocalCompletion("config", completionMessages, {

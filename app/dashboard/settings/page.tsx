@@ -96,19 +96,18 @@ export default function SettingsPage() {
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-white/80 p-4">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Agent slots
+                  Agent limit
                 </p>
                 <p className="mt-1 text-2xl font-bold text-slate-950">
-                  {userDetail?.agentCredits ?? "—"}
-                  <span className="text-base font-medium text-slate-400"> / 5</span>
+                  Unlimited
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white/80 p-4">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Usage credits
+                  In-app usage cap
                 </p>
                 <p className="mt-1 text-2xl font-bold text-slate-950">
-                  {userDetail?.usageCredits ?? "—"}
+                  None
                 </p>
               </div>
             </div>

@@ -18,6 +18,7 @@ export const allowedComposioToolkits = [
     { slug: "slack", name: "Slack", logo: "https://logos.composio.dev/api/slack" },
     { slug: "googlecalendar", name: "Google Calendar", logo: "https://logos.composio.dev/api/googlecalendar" },
     { slug: "googledocs", name: "Google Docs", logo: "https://logos.composio.dev/api/googledocs" },
+    { slug: "googledrive", name: "Google Drive", logo: "https://logos.composio.dev/api/googledrive" },
 ] as const;
 
 export const allowedComposioToolkitSlugs = allowedComposioToolkits.map(({ slug }) => slug);

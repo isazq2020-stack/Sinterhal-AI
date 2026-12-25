@@ -63,11 +63,19 @@ export default function RecentRuns({agentRunList}:Props){
         <div className = 'mt-12 space-y-4'>
             <h2 className='text-2xl font-bold tracking-tight text-slate-100'>Recent Runs</h2>
             <div className='mt-3 overflow-x-auto rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900 via-slate-900 to-violet-950/30 shadow-lg shadow-black/20 ring-1 ring-white/5'>
-                <Table className="min-w-[860px]">
+                <Table className="w-full min-w-[1090px] table-fixed">
+                <colgroup>
+                    <col className="w-[190px]" />
+                    <col className="w-[240px]" />
+                    <col className="w-[140px]" />
+                    <col className="w-[140px]" />
+                    <col className="w-[280px]" />
+                    <col className="w-[100px]" />
+                </colgroup>
                 <TableCaption className="py-4 text-sm text-slate-400">All recent agent runs.</TableCaption>
                 <TableHeader>
                     <TableRow className="border-b border-slate-700 bg-slate-800/70 hover:bg-slate-800/70">
-                        <TableHead className="w-[150px] px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-300">Agent</TableHead>
+                        <TableHead className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-300">Agent</TableHead>
                         <TableHead className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-300">Task</TableHead>
                         <TableHead className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-300">Status</TableHead>
                         <TableHead className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-300">Updated</TableHead>
@@ -86,12 +94,18 @@ export default function RecentRuns({agentRunList}:Props){
                         const preview = getResultPreview(run);
                         return (
                         <TableRow key={run.id ?? index} className='border-b border-slate-800/80 transition-colors duration-150 hover:bg-violet-500/[0.07] last:border-0'>
-                            <TableCell className="max-w-[180px] px-5 py-4 font-semibold text-slate-100">{run?.name}</TableCell>
-                            <TableCell className="max-w-[240px] truncate px-5 py-4 text-slate-300">{run.task}</TableCell>
+                            <TableCell className="px-5 py-4 font-semibold text-slate-100">
+                                <span className="block truncate" title={run?.name ?? "Agent"}>
+                                    {run?.name ?? "Agent"}
+                                </span>
+                            </TableCell>
+                            <TableCell className="px-5 py-4 text-slate-300">
+                                <span className="block truncate" title={run.task ?? ""}>{run.task}</span>
+                            </TableCell>
                             <TableCell className="px-5 py-4">{renderStatus(run.status)}</TableCell>
                             <TableCell className="whitespace-nowrap px-5 py-4 text-sm text-slate-400">{run.completedAt ? moment(run.completedAt).fromNow() : moment(run.createdAt).fromNow()}</TableCell>
-                            <TableCell className={`max-w-[260px] truncate px-5 py-4 text-sm ${preview.isError ? "text-rose-300" : "text-slate-300"}`} title={preview.text}>
-                                {preview.text}
+                            <TableCell className={`px-5 py-4 text-sm ${preview.isError ? "text-rose-300" : "text-slate-300"}`}>
+                                <span className="block truncate" title={preview.text}>{preview.text}</span>
                             </TableCell>
                             <TableCell className="px-5 py-4 text-right">
                                 <View run={run} />
